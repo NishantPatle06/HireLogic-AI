@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container text-center mt-5 pt-5">
+    <h1 class="display-4 fw-bold text-primary">HireLogic AI</h1>
+    <p class="lead mb-4">Intelligent Recruitment Automation Platform</p>
+    <div class="d-flex justify-content-center gap-3">
+        <a href="/login" class="btn btn-primary btn-lg">Login</a>
+        <a href="/register" class="btn btn-outline-primary btn-lg">Register</a>
+    </div>
+</div>
+<script>
+    if (localStorage.getItem('token')) {
+        window.location.href = '/dashboard';
+    }
+</script>
+{% endblock %}

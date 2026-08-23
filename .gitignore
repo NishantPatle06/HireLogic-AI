@@ -1,0 +1,18 @@
+# Virtual environment
+venv/
+env/
+.env
+
+# Python compilation files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Uploaded resumes (so you don't push candidates' private data to GitHub)
+uploads/
+!uploads/.gitkeep
+
+# IDE files
+.vscode/
+.idea/
+.DS_Store

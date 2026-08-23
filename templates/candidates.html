@@ -1,0 +1,221 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Candidates</h1>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#uploadModal">Bulk Upload Resumes</button>
+</div>
+
+<div class="row mb-3">
+    <div class="col-md-4">
+        <select id="jobFilter" class="form-select">
+            <option value="">Select Job to Match...</option>
+        </select>
+    </div>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-striped table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Experience (Mos)</th>
+                <th>Skills</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody id="candidates-body">
+            <!-- Candidates will be populated here -->
+        </tbody>
+    </table>
+</div>
+
+<!-- Upload Modal -->
+<div class="modal fade" id="uploadModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Bulk Resume Upload (PDF)</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+            <label class="form-label">Select PDF Files</label>
+            <input type="file" id="resumeFiles" class="form-control" multiple accept=".pdf">
+        </div>
+        <button class="btn btn-primary" id="btn-upload">Upload & Process</button>
+        <hr>
+        <div id="upload-status"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Match Result Modal -->
+<div class="modal fade" id="matchModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Match Result</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="match-result-body">
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    async function loadJobs() {
+        const { status, data } = await fetchAPI('/jobs/');
+        if (status === 200 && data.data) {
+            const select = document.getElementById('jobFilter');
+            data.data.forEach(job => {
+                const option = document.createElement('option');
+                option.value = job._id;
+                option.text = job.title;
+                select.appendChild(option);
+            });
+        }
+    }
+
+    async function loadCandidates() {
+        const { status, data } = await fetchAPI('/candidates/');
+        const tbody = document.getElementById('candidates-body');
+        tbody.innerHTML = '';
+        
+        if (status === 200 && data.data) {
+            data.data.forEach(c => {
+                const skillsHtml = c.skills ? c.skills.slice(0, 3).map(s => `<span class="badge bg-secondary me-1">${s}</span>`).join('') + (c.skills.length > 3 ? '...' : '') : '';
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${c.name}</td>
+                        <td>${c.email}</td>
+                        <td>${c.total_experience_months}</td>
+                        <td>${skillsHtml}</td>
+                        <td>
+                            <div class="d-flex align-items-center justify-content-between">
+                                <button class="btn btn-sm btn-outline-primary" onclick="matchCandidate('${c._id}', this)">Match</button>
+                                <button type="button" class="btn-close ms-2 text-danger" aria-label="Delete" onclick="deleteCandidate('${c._id}', this)" title="Delete Candidate"></button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+    }
+    
+    async function matchCandidate(candidateId, btnElement) {
+        const jobId = document.getElementById('jobFilter').value;
+        if (!jobId) {
+            alert("Please select a job from the dropdown first.");
+            return;
+        }
+        
+        // Add loading state
+        const originalText = btnElement.innerHTML;
+        btnElement.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Matching...';
+        btnElement.disabled = true;
+        
+        const { status, data } = await fetchAPI(`/candidates/${candidateId}/match/${jobId}`, { method: 'POST' });
+        
+        // Restore button state
+        btnElement.innerHTML = originalText;
+        btnElement.disabled = false;
+        
+        if (status === 200) {
+            const res = data.scores;
+            const body = document.getElementById('match-result-body');
+            body.innerHTML = `
+                <h2 class="text-center text-primary mb-3">${res.match_score}%</h2>
+                <p><strong>Skill Score:</strong> ${res.skill_score}%</p>
+                <p><strong>Experience Score:</strong> ${res.experience_score}%</p>
+                <p><strong>Missing Skills:</strong> ${res.missing_skills.join(', ')}</p>
+                <hr>
+                <p><em>${res.ai_explanation}</em></p>
+            `;
+            // Check if modal instance already exists before creating a new one
+            let myModal = bootstrap.Modal.getInstance(document.getElementById('matchModal'));
+            if (!myModal) {
+                myModal = new bootstrap.Modal(document.getElementById('matchModal'));
+            }
+            myModal.show();
+        } else {
+            alert("Match failed: " + data.message);
+        }
+    }
+
+    async function deleteCandidate(candidateId, btnElement) {
+        if (!confirm("Are you sure you want to delete this candidate? This will also remove them from any jobs they applied to.")) {
+            return;
+        }
+        
+        const originalText = btnElement.innerHTML;
+        btnElement.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
+        btnElement.disabled = true;
+        
+        const { status, data } = await fetchAPI(`/candidates/${candidateId}`, { method: 'DELETE' });
+        
+        if (status === 200) {
+            loadCandidates();
+        } else {
+            alert("Delete failed: " + data.message);
+            btnElement.innerHTML = originalText;
+            btnElement.disabled = false;
+        }
+    }
+
+    document.getElementById('btn-upload').addEventListener('click', async () => {
+        const filesInput = document.getElementById('resumeFiles');
+        if (!filesInput.files.length) return;
+        
+        const formData = new FormData();
+        for (let i = 0; i < filesInput.files.length; i++) {
+            formData.append('files', filesInput.files[i]);
+        }
+        
+        const statusDiv = document.getElementById('upload-status');
+        statusDiv.innerHTML = '<div class="alert alert-info">Uploading...</div>';
+        
+        // Upload
+        const uploadRes = await fetchAPI('/resumes/upload', {
+            method: 'POST',
+            body: formData
+        });
+        
+        if (uploadRes.status === 201) {
+            statusDiv.innerHTML = '<div class="alert alert-warning" id="processing-banner">Uploaded. Processing with AI...</div><div id="process-results"></div>';
+            const resultsDiv = document.getElementById('process-results');
+            
+            // Process each file
+            const processingIds = uploadRes.data.data;
+            for (const p of processingIds) {
+                try {
+                    const processRes = await fetchAPI(`/resumes/${p.id}/process`, { method: 'POST' });
+                    if (processRes.status === 200) {
+                        resultsDiv.innerHTML += `<div class="text-success mb-1">✔ ${p.file_name} processed.</div>`;
+                    } else {
+                        resultsDiv.innerHTML += `<div class="text-danger mb-1">✖ ${p.file_name} failed: ${processRes.data.message || 'Unknown error'}</div>`;
+                    }
+                } catch (err) {
+                    resultsDiv.innerHTML += `<div class="text-danger mb-1">✖ ${p.file_name} failed: Network error or timeout.</div>`;
+                }
+            }
+            // Remove the processing banner now that we're done
+            document.getElementById('processing-banner').remove();
+            
+            // If all done, add a complete message
+            resultsDiv.innerHTML += `<div class="alert alert-success mt-2">All files processed!</div>`;
+            
+            loadCandidates();
+        } else {
+            statusDiv.innerHTML = `<div class="alert alert-danger">Upload failed: ${uploadRes.data.message || 'Unknown error'}</div>`;
+        }
+    });
+
+    loadJobs();
+    loadCandidates();
+</script>
+{% endblock %}

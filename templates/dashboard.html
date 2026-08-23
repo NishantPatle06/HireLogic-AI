@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Dashboard</h1>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm card-metric mb-3" style="border-left-color: #0d6efd;">
+            <div class="card-body">
+                <h5 class="text-muted">Active Jobs</h5>
+                <h2 id="active-jobs">0</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm card-metric mb-3" style="border-left-color: #198754;">
+            <div class="card-body">
+                <h5 class="text-muted">Total Candidates</h5>
+                <h2 id="total-candidates">0</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm card-metric mb-3" style="border-left-color: #ffc107;">
+            <div class="card-body">
+                <h5 class="text-muted">Applications</h5>
+                <h2 id="total-applications">0</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white">
+                <h5 class="mb-0">Hiring Pipeline</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="pipelineChart" height="100"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white">
+                <h5 class="mb-0">Recent Activity</h5>
+            </div>
+            <ul class="list-group list-group-flush" id="activity-list">
+                <!-- Activities -->
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    async function loadDashboard() {
+        const { status, data } = await fetchAPI('/analytics/');
+        if (status === 200) {
+            const stats = data.data;
+            document.getElementById('active-jobs').innerText = stats.active_jobs;
+            document.getElementById('total-candidates').innerText = stats.total_candidates;
+            document.getElementById('total-applications').innerText = stats.total_applications || 0;
+
+            const ctx = document.getElementById('pipelineChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Applied', 'Screening', 'Shortlisted', 'Interview', 'Selected', 'Rejected'],
+                    datasets: [{
+                        label: 'Candidates',
+                        data: [
+                            stats.pipeline.APPLIED || 0,
+                            stats.pipeline.SCREENING || 0,
+                            stats.pipeline.SHORTLISTED || 0,
+                            stats.pipeline.INTERVIEW || 0,
+                            stats.pipeline.SELECTED || 0,
+                            stats.pipeline.REJECTED || 0
+                        ],
+                        backgroundColor: '#0d6efd'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+
+            const list = document.getElementById('activity-list');
+            list.innerHTML = '';
+            stats.recent_activities.forEach(act => {
+                const li = document.createElement('li');
+                li.className = 'list-group-item';
+                li.innerHTML = `<strong>${act.action}</strong><br><small class="text-muted">${act.message}</small>`;
+                list.appendChild(li);
+            });
+        }
+    }
+    
+    loadDashboard();
+</script>
+{% endblock %}

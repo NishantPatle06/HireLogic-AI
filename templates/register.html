@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-body p-4">
+                    <h3 class="text-center mb-4">Create Organization</h3>
+                    <div id="error-msg" class="alert alert-danger d-none"></div>
+                    <form id="registerForm">
+                        <div class="mb-3">
+                            <label>Organization Name</label>
+                            <input type="text" id="orgName" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label>Your Full Name</label>
+                            <input type="text" id="name" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label>Work Email (No Disposable Emails)</label>
+                            <input type="email" id="email" class="form-control" required>
+                        </div>
+                        <div class="mb-4">
+                            <label>Password</label>
+                            <input type="password" id="password" class="form-control" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Register</button>
+                    </form>
+                    <div class="mt-3 text-center">
+                        Already have an account? <a href="/login">Login</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+    if (localStorage.getItem('token')) window.location.href = '/dashboard';
+    
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const orgName = document.getElementById('orgName').value;
+        const name = document.getElementById('name').value;
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        
+        const { status, data } = await fetchAPI('/auth/register', {
+            method: 'POST',
+            body: JSON.stringify({ organization_name: orgName, name, email, password })
+        });
+        
+        if (status === 201) {
+            setToken(data.token, data.user);
+            window.location.href = '/dashboard';
+        } else {
+            const err = document.getElementById('error-msg');
+            err.textContent = data.message || 'Registration failed';
+            err.classList.remove('d-none');
+        }
+    });
+</script>
+{% endblock %}
