@@ -5,12 +5,23 @@
         <div class="col-md-6">
             <div class="card shadow-sm border-0">
                 <div class="card-body p-4">
-                    <h3 class="text-center mb-4">Create Organization</h3>
+                    <h3 class="text-center mb-2">Workspace Registration</h3>
+                    <p class="text-muted text-center small mb-4">Create a new recruiting workspace or join an existing team with an invite code.</p>
                     <div id="error-msg" class="alert alert-danger d-none"></div>
                     <form id="registerForm">
-                        <div class="mb-3">
+                        <div class="btn-group w-100 mb-3" role="group">
+                            <input type="radio" class="btn-check" name="regMode" id="modeCreate" value="create" checked>
+                            <label class="btn btn-outline-primary" for="modeCreate">Create Workspace (Admin)</label>
+                            <input type="radio" class="btn-check" name="regMode" id="modeJoin" value="join">
+                            <label class="btn btn-outline-primary" for="modeJoin">Join via Invite Code</label>
+                        </div>
+                        <div class="mb-3" id="orgNameGroup">
                             <label>Organization Name</label>
-                            <input type="text" id="orgName" class="form-control" required>
+                            <input type="text" id="orgName" class="form-control" placeholder="e.g., Weekday Talent Pod" required>
+                        </div>
+                        <div class="mb-3 d-none" id="inviteCodeGroup">
+                            <label>Workspace Invite Code</label>
+                            <input type="text" id="inviteCode" class="form-control" placeholder="e.g., HL-A1B2C3">
                         </div>
                         <div class="mb-3">
                             <label>Your Full Name</label>
@@ -38,17 +49,42 @@
 {% block extra_js %}
 <script>
     if (localStorage.getItem('token')) window.location.href = '/dashboard';
+
+    const modeCreate = document.getElementById('modeCreate');
+    const modeJoin = document.getElementById('modeJoin');
+    const orgNameGroup = document.getElementById('orgNameGroup');
+    const inviteCodeGroup = document.getElementById('inviteCodeGroup');
+    const orgNameInput = document.getElementById('orgName');
+    const inviteCodeInput = document.getElementById('inviteCode');
+
+    function syncMode() {
+        const isJoin = modeJoin.checked;
+        orgNameGroup.classList.toggle('d-none', isJoin);
+        inviteCodeGroup.classList.toggle('d-none', !isJoin);
+        orgNameInput.required = !isJoin;
+        inviteCodeInput.required = isJoin;
+    }
+
+    modeCreate.addEventListener('change', syncMode);
+    modeJoin.addEventListener('change', syncMode);
     
     document.getElementById('registerForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const orgName = document.getElementById('orgName').value;
-        const name = document.getElementById('name').value;
-        const email = document.getElementById('email').value;
-        const password = document.getElementById('password').value;
+        const isJoin = modeJoin.checked;
+        const payload = {
+            name: document.getElementById('name').value,
+            email: document.getElementById('email').value,
+            password: document.getElementById('password').value
+        };
+        if (isJoin) {
+            payload.invite_code = inviteCodeInput.value;
+        } else {
+            payload.organization_name = orgNameInput.value;
+        }
         
         const { status, data } = await fetchAPI('/auth/register', {
             method: 'POST',
-            body: JSON.stringify({ organization_name: orgName, name, email, password })
+            body: JSON.stringify(payload)
         });
         
         if (status === 201) {

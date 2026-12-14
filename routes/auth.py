@@ -10,14 +10,17 @@ auth_bp = Blueprint('auth', __name__)
 
 @auth_bp.route('/register', methods=['POST'])
 def register():
-    data = request.get_json()
-    name = data.get('name')
-    email = data.get('email')
-    password = data.get('password')
-    org_name = data.get('organization_name')
+    data = request.get_json() or {}
+    name = (data.get('name') or '').strip()
+    email = (data.get('email') or '').strip()
+    password = data.get('password') or ''
+    org_name = (data.get('organization_name') or '').strip()
+    invite_code = (data.get('invite_code') or '').strip().upper()
     
-    if not all([name, email, password, org_name]):
-        return jsonify({"success": False, "message": "Missing required fields"}), 400
+    if not all([name, email, password]):
+        return jsonify({"success": False, "message": "Name, email, and password are required"}), 400
+    if not invite_code and not org_name:
+        return jsonify({"success": False, "message": "Provide an organization name or an invite code"}), 400
         
     is_valid, email_result = is_valid_email(email)
     if not is_valid:
@@ -27,13 +30,24 @@ def register():
     if User.get_by_email(email):
         return jsonify({"success": False, "message": "Email already exists"}), 400
         
-    # Single-Tenant Logic
-    existing_org = Organization.get_first()
-    if existing_org:
+    # Multi-tenant workspace resolution:
+    # - Join existing workspace if invite_code is provided (RECRUITER)
+    # - Create a new isolated workspace otherwise (ADMIN)
+    if invite_code:
+        existing_org = Organization.get_by_invite_code(invite_code)
+        if not existing_org:
+            return jsonify({"success": False, "message": "Invalid organization invite code"}), 404
         org_id = str(existing_org['_id'])
+        org_display_name = existing_org['name']
+        org_invite_code = existing_org.get('invite_code', invite_code)
         role = 'RECRUITER'
     else:
+        if Organization.get_by_name(org_name):
+            return jsonify({"success": False, "message": "Organization already exists. Ask your admin for an invite code to join."}), 409
         org_id = Organization.create(name=org_name)
+        created_org = Organization.get_by_id(org_id)
+        org_display_name = created_org['name']
+        org_invite_code = created_org.get('invite_code', '')
         role = 'ADMIN'
     
     # Hash password
@@ -60,15 +74,17 @@ def register():
             "name": name,
             "email": email,
             "role": role,
-            "organization_id": org_id
+            "organization_id": org_id,
+            "organization_name": org_display_name,
+            "invite_code": org_invite_code
         }
     }), 201
 
 @auth_bp.route('/login', methods=['POST'])
 def login():
-    data = request.get_json()
-    email = data.get('email')
-    password = data.get('password')
+    data = request.get_json() or {}
+    email = (data.get('email') or '').strip().lower()
+    password = data.get('password') or ''
     
     user = User.get_by_email(email)
     if not user:
@@ -78,6 +94,7 @@ def login():
         return jsonify({"success": False, "message": "Invalid credentials"}), 401
         
     org_id = str(user['organization_id'])
+    org = Organization.get_by_id(org_id)
     user_id = str(user['_id'])
     role = user['role']
     
@@ -91,7 +108,9 @@ def login():
             "name": user['name'],
             "email": user['email'],
             "role": role,
-            "organization_id": org_id
+            "organization_id": org_id,
+            "organization_name": org['name'] if org else '',
+            "invite_code": org.get('invite_code', '') if org else ''
         }
     }), 200
 
@@ -102,6 +121,7 @@ def get_me():
     user = User.get_by_id(identity['user_id'])
     if not user:
         return jsonify({"success": False, "message": "User not found"}), 404
+    org = Organization.get_by_id(str(user['organization_id']))
         
     return jsonify({
         "success": True,
@@ -110,6 +130,8 @@ def get_me():
             "name": user['name'],
             "email": user['email'],
             "role": user['role'],
-            "organization_id": str(user['organization_id'])
+            "organization_id": str(user['organization_id']),
+            "organization_name": org['name'] if org else '',
+            "invite_code": org.get('invite_code', '') if org else ''
         }
     }), 200

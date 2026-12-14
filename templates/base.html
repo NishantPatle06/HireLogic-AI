@@ -28,7 +28,9 @@
                 <!-- Theme toggle removed -->
                 <div class="text-light mb-3" id="user-info">
                     <small class="d-block text-muted">Logged in as</small>
-                    <span id="user-name-display"></span>
+                    <span id="user-name-display" class="d-block fw-semibold"></span>
+                    <small class="d-block text-info" id="user-workspace-display"></small>
+                    <small class="d-block text-muted" id="user-invite-display"></small>
                 </div>
                 <button class="btn btn-outline-danger w-100" onclick="clearAuth()">Logout</button>
             </div>
@@ -55,7 +57,13 @@
             if (token && userStr && !publicPages.includes(currentPath)) {
                 document.getElementById('sidebar').style.display = 'block';
                 const user = JSON.parse(userStr);
-                document.getElementById('user-name-display').innerText = user.name;
+                document.getElementById('user-name-display').innerText = `${user.name} (${user.role || 'RECRUITER'})`;
+                if (user.organization_name) {
+                    document.getElementById('user-workspace-display').innerText = user.organization_name;
+                }
+                if (user.invite_code) {
+                    document.getElementById('user-invite-display').innerText = `Invite: ${user.invite_code}`;
+                }
                 
                 // Highlight active nav
                 const navLinks = {

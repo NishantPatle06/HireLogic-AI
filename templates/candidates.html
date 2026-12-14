@@ -5,11 +5,38 @@
     <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#uploadModal">Bulk Upload Resumes</button>
 </div>
 
-<div class="row mb-3">
-    <div class="col-md-4">
+<div class="row mb-3 align-items-center">
+    <div class="col-md-5 mb-2 mb-md-0">
         <select id="jobFilter" class="form-select">
             <option value="">Select Job to Match...</option>
         </select>
+    </div>
+    <div class="col-md-7 d-flex gap-2">
+        <button class="btn btn-success" id="btn-batch-match" onclick="batchMatchAll(this)">Match &amp; Rank All</button>
+        <a href="/pipeline" class="btn btn-outline-secondary">Open Pipeline</a>
+    </div>
+</div>
+
+<div id="batch-match-summary" class="d-none mb-4">
+    <div class="card shadow-sm">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h6 class="mb-0" id="batch-match-title">Ranked Candidates</h6>
+            <button type="button" class="btn-close" onclick="document.getElementById('batch-match-summary').classList.add('d-none')"></button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Candidate</th>
+                        <th>Match</th>
+                        <th>Skills / Exp / Edu</th>
+                        <th>Missing Skills</th>
+                    </tr>
+                </thead>
+                <tbody id="batch-match-body"></tbody>
+            </table>
+        </div>
     </div>
 </div>
 
@@ -75,9 +102,56 @@
             data.data.forEach(job => {
                 const option = document.createElement('option');
                 option.value = job._id;
-                option.text = job.title;
+                option.text = `${job.title} (${job.client_name || 'Internal'})`;
                 select.appendChild(option);
             });
+        }
+    }
+
+    async function batchMatchAll(btnElement) {
+        const jobSelect = document.getElementById('jobFilter');
+        const jobId = jobSelect.value;
+        if (!jobId) {
+            alert("Please select a job from the dropdown first.");
+            return;
+        }
+
+        const originalText = btnElement.innerHTML;
+        btnElement.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Ranking...';
+        btnElement.disabled = true;
+
+        const { status, data } = await fetchAPI(`/jobs/${jobId}/match-all`, {
+            method: 'POST',
+            body: JSON.stringify({ with_ai_top_n: 3 })
+        });
+
+        btnElement.innerHTML = originalText;
+        btnElement.disabled = false;
+
+        if (status === 200) {
+            const panel = document.getElementById('batch-match-summary');
+            const tbody = document.getElementById('batch-match-body');
+            const jobLabel = jobSelect.options[jobSelect.selectedIndex].text;
+            document.getElementById('batch-match-title').innerText = `Ranked Matches for ${jobLabel} (${data.count} candidates)`;
+            tbody.innerHTML = '';
+
+            data.data.forEach((row, idx) => {
+                const missingHtml = (row.missing_skills || []).length
+                    ? row.missing_skills.map(s => `<span class="badge bg-danger me-1">${s}</span>`).join('')
+                    : '<span class="badge bg-success">None</span>';
+                tbody.innerHTML += `
+                    <tr>
+                        <td><strong>#${idx + 1}</strong></td>
+                        <td>${row.candidate_name}<br><small class="text-muted">${row.candidate_email || ''}</small></td>
+                        <td><span class="badge bg-primary fs-6">${row.match_score}%</span></td>
+                        <td class="small">${row.skill_score}% / ${row.experience_score}% / ${row.education_score}%</td>
+                        <td>${missingHtml}</td>
+                    </tr>
+                `;
+            });
+            panel.classList.remove('d-none');
+        } else {
+            alert("Batch match failed: " + (data.message || "Unknown error"));
         }
     }
 
@@ -130,9 +204,8 @@
             const body = document.getElementById('match-result-body');
             body.innerHTML = `
                 <h2 class="text-center text-primary mb-3">${res.match_score}%</h2>
-                <p><strong>Skill Score:</strong> ${res.skill_score}%</p>
-                <p><strong>Experience Score:</strong> ${res.experience_score}%</p>
-                <p><strong>Missing Skills:</strong> ${res.missing_skills.join(', ')}</p>
+                <p><strong>Skill Score:</strong> ${res.skill_score}% | <strong>Experience:</strong> ${res.experience_score}% | <strong>Education:</strong> ${res.education_score}%</p>
+                <p><strong>Missing Skills:</strong> ${res.missing_skills.length ? res.missing_skills.join(', ') : 'None'}</p>
                 <hr>
                 <p><em>${res.ai_explanation}</em></p>
             `;
@@ -191,23 +264,31 @@
             
             // Process each file
             const processingIds = uploadRes.data.data;
+            let succeeded = 0;
+            let failed = 0;
             for (const p of processingIds) {
                 try {
                     const processRes = await fetchAPI(`/resumes/${p.id}/process`, { method: 'POST' });
                     if (processRes.status === 200) {
+                        succeeded += 1;
                         resultsDiv.innerHTML += `<div class="text-success mb-1">✔ ${p.file_name} processed.</div>`;
                     } else {
+                        failed += 1;
                         resultsDiv.innerHTML += `<div class="text-danger mb-1">✖ ${p.file_name} failed: ${processRes.data.message || 'Unknown error'}</div>`;
                     }
                 } catch (err) {
+                    failed += 1;
                     resultsDiv.innerHTML += `<div class="text-danger mb-1">✖ ${p.file_name} failed: Network error or timeout.</div>`;
                 }
             }
             // Remove the processing banner now that we're done
             document.getElementById('processing-banner').remove();
             
-            // If all done, add a complete message
-            resultsDiv.innerHTML += `<div class="alert alert-success mt-2">All files processed!</div>`;
+            if (failed === 0) {
+                resultsDiv.innerHTML += `<div class="alert alert-success mt-2">All ${succeeded} file(s) processed successfully!</div>`;
+            } else {
+                resultsDiv.innerHTML += `<div class="alert alert-warning mt-2">Processed ${succeeded} succeeded, ${failed} failed.</div>`;
+            }
             
             loadCandidates();
         } else {

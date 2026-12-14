@@ -32,11 +32,15 @@
 {% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2">Hiring Pipeline</h1>
-    <div class="d-flex">
-        <select id="jobFilterPipeline" class="form-select me-2" onchange="loadPipeline()">
+    <div>
+        <h1 class="h2 mb-0">Hiring Pipeline</h1>
+        <small class="text-muted" id="pipeline-job-meta">Select a mandate to view candidates, SLAs, and screening scorecards.</small>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+        <select id="jobFilterPipeline" class="form-select" onchange="loadPipeline()">
             <option value="">Select Job...</option>
         </select>
+        <button class="btn btn-outline-info text-nowrap" id="btnViewJobRubric" onclick="openPipelineRubricModal()">Role Rubric</button>
     </div>
 </div>
 
@@ -67,10 +71,124 @@
     </div>
 </div>
 
+<!-- Screening Call Scorecard & AM Handoff Modal -->
+<div class="modal fade" id="scorecardModal" tabindex="-1">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+            <h5 class="modal-title mb-0" id="scCandidateTitle">Screening Call Scorecard</h5>
+            <small class="text-muted" id="scCandidateSub"></small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+            <!-- Left: Candidate & Role Rubric -->
+            <div class="col-lg-5 border-end">
+                <div class="mb-3">
+                    <h6>Candidate Snapshot</h6>
+                    <div id="scCandidateSnapshot" class="small text-muted"></div>
+                </div>
+                <hr>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="mb-0">Role Screening Rubric</h6>
+                    <button class="btn btn-sm btn-outline-info" id="btnBuildRubricInline" onclick="buildRubricInline()">Build / Refresh Rubric</button>
+                </div>
+                <div id="scRubricPanel" class="small" style="max-height: 360px; overflow-y: auto;"></div>
+            </div>
+
+            <!-- Right: Scorecard & Handoff -->
+            <div class="col-lg-7">
+                <form id="scorecardForm">
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1">Technical / Domain Fit (1–5)</label>
+                            <input type="number" id="scTechFit" class="form-control form-control-sm" min="1" max="5" value="3" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1">Communication Clarity (1–5)</label>
+                            <input type="number" id="scCommFit" class="form-control form-control-sm" min="1" max="5" value="3" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1">Ownership / Agency (1–5)</label>
+                            <input type="number" id="scAgencyFit" class="form-control form-control-sm" min="1" max="5" value="3" required>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1">Current CTC</label>
+                            <input type="text" id="scCurrentCtc" class="form-control form-control-sm" placeholder="e.g., 10 LPA">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1">Expected CTC</label>
+                            <input type="text" id="scExpectedCtc" class="form-control form-control-sm" placeholder="e.g., 14 LPA">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1">Notice Period (Days)</label>
+                            <input type="text" id="scNoticeDays" class="form-control form-control-sm" placeholder="e.g., 30 / Immediate">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small mb-1">Screening Recommendation</label>
+                            <select id="scRecommendation" class="form-select form-select-sm">
+                                <option value="STRONG_YES">Strong Yes (Fast-Track)</option>
+                                <option value="YES" selected>Yes (Move Forward)</option>
+                                <option value="HOLD">Hold / Need Calibration</option>
+                                <option value="NO">No (Reject)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small mb-1">Rejection / Hold Reason (if applicable)</label>
+                            <input type="text" id="scRejectionReason" class="form-control form-control-sm" placeholder="e.g., Missing production Python depth">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small mb-1">Structured Call Notes</label>
+                        <textarea id="scCallNotes" class="form-control form-control-sm" rows="3" placeholder="Capture rubric takeaways, strengths, risks, and motivation..."></textarea>
+                    </div>
+                    <div class="d-flex gap-2 mb-3">
+                        <button type="submit" class="btn btn-primary btn-sm">Save Scorecard</button>
+                        <button type="button" class="btn btn-outline-success btn-sm" id="btnGenerateHandoff" onclick="generateHandoffBrief()">Generate AM Handoff Brief</button>
+                    </div>
+                </form>
+
+                <div class="border rounded p-2">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <strong class="small">Account Manager / Founder Handoff Brief</strong>
+                        <button type="button" class="btn btn-link btn-sm p-0" onclick="copyHandoffBrief()">Copy Brief</button>
+                    </div>
+                    <textarea id="scHandoffOutput" class="form-control form-control-sm" rows="5" readonly placeholder="Save scorecard and click 'Generate AM Handoff Brief' to create a client-ready summary..."></textarea>
+                </div>
+            </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Role Rubric Modal -->
+<div class="modal fade" id="pipelineRubricModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="pipelineRubricTitle">Role Screening Rubric</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="pipelineRubricBody"></div>
+    </div>
+  </div>
+</div>
+
 {% endblock %}
 
 {% block extra_js %}
 <script>
+    let currentApps = [];
+    let currentJob = null;
+    let activeAppId = null;
+
     async function loadJobsForPipeline() {
         const { status, data } = await fetchAPI('/jobs/');
         if (status === 200 && data.data) {
@@ -78,10 +196,10 @@
             data.data.forEach(job => {
                 const option = document.createElement('option');
                 option.value = job._id;
-                option.text = job.title;
+                option.text = `${job.title} (${job.client_name || 'Internal'})`;
                 select.appendChild(option);
             });
-            if(data.data.length > 0) {
+            if (data.data.length > 0) {
                 select.value = data.data[0]._id;
                 loadPipeline();
             }
@@ -91,31 +209,47 @@
     async function loadPipeline() {
         const jobId = document.getElementById('jobFilterPipeline').value;
         if (!jobId) return;
-        
+
         document.querySelectorAll('.kanban-cards').forEach(col => col.innerHTML = '');
-        
+
         const { status, data } = await fetchAPI(`/applications/job/${jobId}`);
         if (status === 200 && data.data) {
+            currentApps = data.data;
+            currentJob = data.job || null;
+            const meta = document.getElementById('pipeline-job-meta');
+            if (currentJob) {
+                meta.innerText = `Client: ${currentJob.client_name || 'Internal'} | Stage SLA: ${currentJob.target_sla_hours || 48}h | Candidates: ${currentApps.length}`;
+            }
+
             data.data.forEach(app => {
                 const col = document.querySelector(`#col-${app.status} .kanban-cards`);
                 if (col) {
                     const missingSkillsHtml = (app.missing_skills || []).map(s => `<span class="badge bg-danger me-1 mb-1">Missing: ${s}</span>`).join('');
                     const matchedSkillsHtml = (app.matched_skills || []).map(s => `<span class="badge bg-success me-1 mb-1">${s}</span>`).join('');
                     const explanationSnippet = app.ai_explanation ? `<p class="text-muted small mt-2 mb-1" style="line-height: 1.2;"><em>${app.ai_explanation}</em></p>` : '';
-                    
+                    const slaBadge = app.is_stalled
+                        ? `<span class="badge bg-danger ms-1" title="Exceeded stage SLA">SLA Stalled (${app.hours_in_stage}h)</span>`
+                        : `<span class="badge bg-secondary ms-1">${app.hours_in_stage || 0}h</span>`;
+                    const callBadge = app.scorecard && app.scorecard.overall_rating
+                        ? `<span class="badge bg-info text-dark ms-1">Call: ${app.scorecard.overall_rating}/5</span>`
+                        : '';
+
                     col.innerHTML += `
                         <div class="kanban-card">
                             <strong>${app.candidate_name || 'Unknown'}</strong>
                             <div class="text-muted small mb-2">${app.candidate_email || ''}</div>
-                            <div class="mb-2">
+                            <div class="mb-2 d-flex flex-wrap gap-1">
                                 <span class="badge bg-primary">Match: ${app.match_score}%</span>
+                                ${callBadge}
+                                ${slaBadge}
                             </div>
                             <div class="mb-2">
                                 ${matchedSkillsHtml}
                                 ${missingSkillsHtml}
                             </div>
                             ${explanationSnippet}
-                            <div class="mt-2 pt-2 border-top">
+                            <div class="mt-2 pt-2 border-top d-flex flex-column gap-2">
+                                <button class="btn btn-sm btn-outline-info w-100" onclick="openScorecardModal('${app._id}')">Screen / AM Handoff</button>
                                 <select class="form-select form-select-sm" onchange="updateStatus('${app._id}', this.value)">
                                     <option value="APPLIED" ${app.status === 'APPLIED' ? 'selected' : ''}>Applied</option>
                                     <option value="SCREENING" ${app.status === 'SCREENING' ? 'selected' : ''}>Screening</option>
@@ -131,7 +265,148 @@
             });
         }
     }
-    
+
+    function renderRubricSnippet(rubric) {
+        if (!rubric) {
+            return '<div class="alert alert-secondary mb-0">No screening rubric generated yet. Click <strong>Build / Refresh Rubric</strong> to generate tailored probe questions for this mandate.</div>';
+        }
+        const qs = (rubric.screening_questions || []).map((q, i) => `
+            <div class="border rounded p-2 mb-2">
+                <div class="fw-semibold">${i + 1}. ${q.question || ''}</div>
+                <div class="text-success"><strong>Look for:</strong> ${q.what_to_look_for || ''}</div>
+                <div class="text-danger"><strong>Red flag:</strong> ${q.red_flag || ''}</div>
+            </div>
+        `).join('');
+        return `<p class="mb-2">${rubric.role_summary || ''}</p>${qs}`;
+    }
+
+    async function openPipelineRubricModal() {
+        const jobId = document.getElementById('jobFilterPipeline').value;
+        if (!jobId) return;
+        document.getElementById('pipelineRubricTitle').innerText = `${currentJob ? currentJob.title : 'Role'} — Screening Rubric`;
+        const body = document.getElementById('pipelineRubricBody');
+        let modal = bootstrap.Modal.getInstance(document.getElementById('pipelineRubricModal'));
+        if (!modal) modal = new bootstrap.Modal(document.getElementById('pipelineRubricModal'));
+        modal.show();
+
+        if (currentJob && currentJob.role_rubric) {
+            body.innerHTML = renderRubricSnippet(currentJob.role_rubric);
+        } else {
+            body.innerHTML = '<div class="text-center py-3"><span class="spinner-border spinner-border-sm me-2"></span>Generating role rubric...</div>';
+            const { status, data } = await fetchAPI(`/jobs/${jobId}/rubric`, { method: 'POST', body: JSON.stringify({}) });
+            if (status === 200) {
+                if (currentJob) currentJob.role_rubric = data.data;
+                body.innerHTML = renderRubricSnippet(data.data);
+            } else {
+                body.innerHTML = `<div class="alert alert-danger">${data.message || 'Failed to generate rubric'}</div>`;
+            }
+        }
+    }
+
+    async function buildRubricInline() {
+        if (!currentJob) return;
+        const panel = document.getElementById('scRubricPanel');
+        panel.innerHTML = '<div class="text-center py-3"><span class="spinner-border spinner-border-sm me-1"></span>Building rubric...</div>';
+        const { status, data } = await fetchAPI(`/jobs/${currentJob._id}/rubric`, { method: 'POST', body: JSON.stringify({}) });
+        if (status === 200) {
+            currentJob.role_rubric = data.data;
+            panel.innerHTML = renderRubricSnippet(data.data);
+        } else {
+            panel.innerHTML = `<div class="alert alert-danger">${data.message || 'Failed'}</div>`;
+        }
+    }
+
+    function openScorecardModal(appId) {
+        const app = currentApps.find(a => a._id === appId);
+        if (!app) return;
+        activeAppId = appId;
+
+        document.getElementById('scCandidateTitle').innerText = `${app.candidate_name || 'Candidate'} — Screening & Handoff`;
+        document.getElementById('scCandidateSub').innerText = `${app.candidate_email || ''} | Stage: ${app.status} | Match: ${app.match_score}%`;
+        document.getElementById('scCandidateSnapshot').innerHTML = `
+            <div><strong>Experience:</strong> ${app.candidate_experience_months || 0} months</div>
+            <div><strong>Matched Skills:</strong> ${(app.matched_skills || []).join(', ') || 'None'}</div>
+            <div><strong>Missing Skills:</strong> ${(app.missing_skills || []).join(', ') || 'None'}</div>
+            <div class="mt-1">${app.candidate_summary || ''}</div>
+        `;
+        document.getElementById('scRubricPanel').innerHTML = renderRubricSnippet(currentJob ? currentJob.role_rubric : null);
+
+        const sc = app.scorecard || {};
+        document.getElementById('scTechFit').value = sc.technical_fit || 3;
+        document.getElementById('scCommFit').value = sc.communication_fit || 3;
+        document.getElementById('scAgencyFit').value = sc.agency_fit || 3;
+        document.getElementById('scCurrentCtc').value = sc.current_ctc || '';
+        document.getElementById('scExpectedCtc').value = sc.expected_ctc || '';
+        document.getElementById('scNoticeDays').value = sc.notice_period_days || '';
+        document.getElementById('scRecommendation').value = sc.recommendation || 'YES';
+        document.getElementById('scRejectionReason').value = app.rejection_reason || '';
+        document.getElementById('scCallNotes').value = sc.call_notes || '';
+        document.getElementById('scHandoffOutput').value = app.handoff_summary || '';
+
+        let modal = bootstrap.Modal.getInstance(document.getElementById('scorecardModal'));
+        if (!modal) modal = new bootstrap.Modal(document.getElementById('scorecardModal'));
+        modal.show();
+    }
+
+    document.getElementById('scorecardForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!activeAppId) return;
+
+        const payload = {
+            technical_fit: parseInt(document.getElementById('scTechFit').value, 10),
+            communication_fit: parseInt(document.getElementById('scCommFit').value, 10),
+            agency_fit: parseInt(document.getElementById('scAgencyFit').value, 10),
+            current_ctc: document.getElementById('scCurrentCtc').value,
+            expected_ctc: document.getElementById('scExpectedCtc').value,
+            notice_period_days: document.getElementById('scNoticeDays').value,
+            recommendation: document.getElementById('scRecommendation').value,
+            rejection_reason: document.getElementById('scRejectionReason').value,
+            call_notes: document.getElementById('scCallNotes').value
+        };
+
+        const { status, data } = await fetchAPI(`/applications/${activeAppId}/scorecard`, {
+            method: 'PATCH',
+            body: JSON.stringify(payload)
+        });
+
+        if (status === 200) {
+            await loadPipeline();
+            alert(`Scorecard saved! Call score: ${data.data.overall_rating}/5`);
+        } else {
+            alert(data.message || 'Failed to save scorecard');
+        }
+    });
+
+    async function generateHandoffBrief() {
+        if (!activeAppId) return;
+        const btn = document.getElementById('btnGenerateHandoff');
+        const original = btn.innerHTML;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Generating...';
+        btn.disabled = true;
+
+        const { status, data } = await fetchAPI(`/applications/${activeAppId}/handoff`, {
+            method: 'POST',
+            body: JSON.stringify({})
+        });
+
+        btn.innerHTML = original;
+        btn.disabled = false;
+
+        if (status === 200) {
+            document.getElementById('scHandoffOutput').value = data.summary;
+            loadPipeline();
+        } else {
+            alert(data.message || 'Failed to generate handoff brief');
+        }
+    }
+
+    function copyHandoffBrief() {
+        const text = document.getElementById('scHandoffOutput').value;
+        if (!text) return;
+        navigator.clipboard.writeText(text);
+        alert('Handoff brief copied to clipboard!');
+    }
+
     async function updateStatus(appId, newStatus) {
         const { status } = await fetchAPI(`/applications/${appId}/status`, {
             method: 'PATCH',

@@ -1,8 +1,13 @@
 {% extends 'base.html' %}
 {% block content %}
 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2">Jobs</h1>
-    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createJobModal">Create Job</button>
+    <h1 class="h2">Jobs & Client Mandates</h1>
+    <div class="d-flex gap-2">
+        <select id="clientFilter" class="form-select" style="width: auto;" onchange="loadJobs()">
+            <option value="">All Clients</option>
+        </select>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createJobModal">Create Mandate</button>
+    </div>
 </div>
 
 <div class="row" id="jobs-container">
@@ -11,38 +16,81 @@
 
 <!-- Create Job Modal -->
 <div class="modal fade" id="createJobModal" tabindex="-1">
-  <div class="modal-dialog">
+  <div class="modal-dialog modal-lg">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">Create New Job</h5>
+        <h5 class="modal-title">Create New Client Mandate</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
         <form id="createJobForm">
-            <div class="mb-3">
-                <label>Job Title</label>
-                <input type="text" id="jobTitle" class="form-control" required>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label>Job Title</label>
+                    <input type="text" id="jobTitle" class="form-control" placeholder="e.g., Backend Engineer" required>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label>Client Account</label>
+                    <input type="text" id="jobClient" class="form-control" value="Internal" placeholder="e.g., Zepto, CRED, Rippling" required>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label>Account Owner (KAM)</label>
+                    <input type="text" id="jobOwner" class="form-control" placeholder="e.g., Nishant Patle">
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label>Stage SLA Target (Hours)</label>
+                    <input type="number" id="jobSla" class="form-control" value="48" min="1">
+                </div>
             </div>
             <div class="mb-3">
                 <label>Description</label>
                 <textarea id="jobDesc" class="form-control" rows="3" required></textarea>
             </div>
-            <div class="mb-3">
-                <label>Required Skills (comma separated)</label>
-                <input type="text" id="jobSkills" class="form-control" placeholder="Python, React, MongoDB" required>
+            <div class="row">
+                <div class="col-md-8 mb-3">
+                    <label>Required Skills (comma separated)</label>
+                    <input type="text" id="jobSkills" class="form-control" placeholder="Python, Flask, MongoDB" required>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label>Education (Optional)</label>
+                    <input type="text" id="jobEducation" class="form-control" placeholder="e.g., B.Tech / Bachelor">
+                </div>
             </div>
             <div class="row">
                 <div class="col-md-6 mb-3">
                     <label>Min Experience (Months)</label>
-                    <input type="number" id="jobExp" class="form-control" value="0">
+                    <input type="number" id="jobExp" class="form-control" value="0" min="0">
                 </div>
                 <div class="col-md-6 mb-3">
                     <label>Location</label>
                     <input type="text" id="jobLocation" class="form-control" value="Remote">
                 </div>
             </div>
-            <button type="submit" class="btn btn-primary w-100">Save Job</button>
+            <button type="submit" class="btn btn-primary w-100">Save Mandate</button>
         </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Role Research & Screening Rubric Modal -->
+<div class="modal fade" id="rubricModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+            <h5 class="modal-title mb-0" id="rubricModalTitle">Role Research & Screening Rubric</h5>
+            <small class="text-muted" id="rubricModalSubtitle"></small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="rubricModalBody">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-primary" id="btnRegenerateRubric">Regenerate with AI</button>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
       </div>
     </div>
   </div>
@@ -51,25 +99,62 @@
 
 {% block extra_js %}
 <script>
+    let jobsCache = [];
+    let activeRubricJobId = null;
+
+    function populateClientFilter(jobs) {
+        const select = document.getElementById('clientFilter');
+        const current = select.value;
+        const clients = [...new Set(jobs.map(j => j.client_name || 'Internal'))].sort();
+        select.innerHTML = '<option value="">All Clients</option>';
+        clients.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c;
+            opt.text = c;
+            if (c === current) opt.selected = true;
+            select.appendChild(opt);
+        });
+    }
+
     async function loadJobs() {
-        const { status, data } = await fetchAPI('/jobs/');
+        const clientFilter = document.getElementById('clientFilter').value;
+        const query = clientFilter ? `?client_name=${encodeURIComponent(clientFilter)}` : '';
+        const { status, data } = await fetchAPI(`/jobs/${query}`);
         const container = document.getElementById('jobs-container');
         container.innerHTML = '';
-        
+
         if (status === 200 && data.data) {
+            if (!clientFilter) {
+                populateClientFilter(data.data);
+            }
+            jobsCache = data.data;
+
+            if (data.data.length === 0) {
+                container.innerHTML = '<div class="col-12"><div class="alert alert-secondary">No mandates yet. Create one to start screening.</div></div>';
+                return;
+            }
+
             data.data.forEach(job => {
-                const skillsHtml = job.required_skills.map(s => `<span class="badge bg-secondary me-1">${s}</span>`).join('');
+                const skillsHtml = (job.required_skills || []).map(s => `<span class="badge bg-secondary me-1 mb-1">${s}</span>`).join('');
+                const hasRubric = Boolean(job.role_rubric);
+                const clientBadge = `<span class="badge bg-info text-dark me-1">${job.client_name || 'Internal'}</span>`;
+                const slaBadge = `<span class="badge bg-dark border me-1">SLA: ${job.target_sla_hours || 48}h</span>`;
+
                 container.innerHTML += `
                     <div class="col-md-4 mb-4">
                         <div class="card shadow-sm h-100">
-                            <div class="card-body">
+                            <div class="card-body d-flex flex-column">
+                                <div class="mb-2">${clientBadge}${slaBadge}</div>
                                 <h5 class="card-title">${job.title}</h5>
-                                <h6 class="card-subtitle mb-2 text-muted">${job.location} | ${job.employment_type}</h6>
-                                <p class="card-text text-truncate">${job.description}</p>
+                                <h6 class="card-subtitle mb-2 text-muted">${job.location} | ${job.min_experience_months || 0}m+ exp${job.owner_name ? ` | Owner: ${job.owner_name}` : ''}</h6>
+                                <p class="card-text small text-muted flex-grow-1">${job.description || ''}</p>
                                 <div class="mb-3">${skillsHtml}</div>
-                                <div class="d-flex justify-content-between align-items-center">
+                                <div class="d-flex justify-content-between align-items-center gap-2 pt-2 border-top">
                                     <span class="badge ${job.status === 'OPEN' ? 'bg-success' : 'bg-warning'}">${job.status}</span>
-                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteJob('${job._id}')">Delete</button>
+                                    <div class="d-flex gap-1">
+                                        <button class="btn btn-sm ${hasRubric ? 'btn-outline-info' : 'btn-outline-primary'}" onclick="openRubricModal('${job._id}')">${hasRubric ? 'View Rubric' : 'Build Rubric'}</button>
+                                        <button class="btn btn-sm btn-outline-danger" onclick="deleteJob('${job._id}')">Delete</button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -78,27 +163,110 @@
             });
         }
     }
-    
+
+    function renderRubricHtml(rubric) {
+        if (!rubric) {
+            return '<div class="alert alert-info">No screening rubric generated yet. Click <strong>Regenerate with AI</strong> to build a structured role research brief and probe questions.</div>';
+        }
+        const mustHaves = (rubric.must_have_signals || []).map(s => `<li>${s}</li>`).join('');
+        const niceHaves = (rubric.nice_to_have_signals || []).map(s => `<li>${s}</li>`).join('');
+        const pools = (rubric.target_talent_pools || []).map(p => `<span class="badge bg-secondary me-1 mb-1">${p}</span>`).join('');
+        const questions = (rubric.screening_questions || []).map((q, idx) => `
+            <div class="border rounded p-2 mb-2">
+                <div class="fw-semibold">${idx + 1}. ${q.question || ''}</div>
+                <div class="small text-success mt-1"><strong>Look for:</strong> ${q.what_to_look_for || ''}</div>
+                <div class="small text-danger"><strong>Red flag:</strong> ${q.red_flag || ''}</div>
+            </div>
+        `).join('');
+
+        return `
+            <div class="mb-3">
+                <h6>Role Research Summary</h6>
+                <p class="small text-muted mb-0">${rubric.role_summary || ''}</p>
+            </div>
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <h6>Must-Have Signals</h6>
+                    <ul class="small mb-0">${mustHaves}</ul>
+                </div>
+                <div class="col-md-6">
+                    <h6>Nice-to-Have Signals</h6>
+                    <ul class="small mb-2">${niceHaves}</ul>
+                    <h6>Target Talent Pools</h6>
+                    <div>${pools}</div>
+                </div>
+            </div>
+            <div>
+                <h6>Structured Screening Call Questions</h6>
+                ${questions}
+            </div>
+        `;
+    }
+
+    async function openRubricModal(jobId) {
+        activeRubricJobId = jobId;
+        const job = jobsCache.find(j => j._id === jobId);
+        document.getElementById('rubricModalTitle').innerText = `${job ? job.title : 'Role'} — Screening Rubric`;
+        document.getElementById('rubricModalSubtitle').innerText = job ? `${job.client_name || 'Internal'} | SLA ${job.target_sla_hours || 48}h` : '';
+
+        let modal = bootstrap.Modal.getInstance(document.getElementById('rubricModal'));
+        if (!modal) modal = new bootstrap.Modal(document.getElementById('rubricModal'));
+        modal.show();
+
+        if (job && job.role_rubric) {
+            document.getElementById('rubricModalBody').innerHTML = renderRubricHtml(job.role_rubric);
+        } else {
+            await generateRubricForActiveJob();
+        }
+    }
+
+    async function generateRubricForActiveJob() {
+        if (!activeRubricJobId) return;
+        const body = document.getElementById('rubricModalBody');
+        body.innerHTML = '<div class="text-center py-4"><span class="spinner-border spinner-border-sm me-2"></span>Building structured role research & screening rubric...</div>';
+        const { status, data } = await fetchAPI(`/jobs/${activeRubricJobId}/rubric`, {
+            method: 'POST',
+            body: JSON.stringify({})
+        });
+        if (status === 200) {
+            const sourceBadge = data.source === 'ai'
+                ? '<span class="badge bg-success mb-2">Generated via Gemini AI</span>'
+                : '<span class="badge bg-info text-dark mb-2">Generated via Structured Template</span>';
+            body.innerHTML = sourceBadge + renderRubricHtml(data.data);
+            loadJobs();
+        } else {
+            body.innerHTML = `<div class="alert alert-danger">${data.message || 'Failed to generate rubric'}</div>`;
+        }
+    }
+
+    document.getElementById('btnRegenerateRubric').addEventListener('click', generateRubricForActiveJob);
+
     document.getElementById('createJobForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const skills = document.getElementById('jobSkills').value.split(',').map(s => s.trim());
+        const skills = document.getElementById('jobSkills').value.split(',').map(s => s.trim()).filter(Boolean);
         const payload = {
             title: document.getElementById('jobTitle').value,
+            client_name: document.getElementById('jobClient').value,
+            owner_name: document.getElementById('jobOwner').value,
+            target_sla_hours: parseInt(document.getElementById('jobSla').value || '48', 10),
             description: document.getElementById('jobDesc').value,
             required_skills: skills,
-            min_experience_months: parseInt(document.getElementById('jobExp').value),
+            required_education: document.getElementById('jobEducation').value,
+            min_experience_months: parseInt(document.getElementById('jobExp').value || '0', 10),
             location: document.getElementById('jobLocation').value,
             employment_type: 'Full-time'
         };
-        
+
         const { status, data } = await fetchAPI('/jobs/', {
             method: 'POST',
             body: JSON.stringify(payload)
         });
-        
+
         if (status === 201) {
             bootstrap.Modal.getInstance(document.getElementById('createJobModal')).hide();
             document.getElementById('createJobForm').reset();
+            document.getElementById('jobClient').value = 'Internal';
+            document.getElementById('jobSla').value = '48';
             loadJobs();
         } else {
             alert("Failed to save job: " + (data.message || "Unknown error"));
@@ -107,11 +275,11 @@
 
     async function deleteJob(jobId) {
         if (!confirm("Are you sure you want to delete this job?")) return;
-        
+
         const { status, data } = await fetchAPI(`/jobs/${jobId}`, {
             method: 'DELETE'
         });
-        
+
         if (status === 200) {
             loadJobs();
         } else {

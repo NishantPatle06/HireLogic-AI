@@ -1,55 +1,136 @@
 {% extends 'base.html' %}
 {% block content %}
 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2">Dashboard</h1>
+    <div>
+        <h1 class="h2 mb-0">Operations &amp; KAM Dashboard</h1>
+        <small class="text-muted">Pipeline velocity, conversion funnel, SLA alerts, and talent-pool gap intelligence.</small>
+    </div>
+    <div class="d-flex gap-2">
+        <select id="dashboardClientFilter" class="form-select" style="width: auto;" onchange="loadDashboard()">
+            <option value="">All Client Accounts</option>
+        </select>
+    </div>
 </div>
 
-<div class="row mb-4">
-    <div class="col-md-4">
+<div class="row mb-3">
+    <div class="col-md-2 col-6">
         <div class="card shadow-sm card-metric mb-3" style="border-left-color: #0d6efd;">
-            <div class="card-body">
-                <h5 class="text-muted">Active Jobs</h5>
-                <h2 id="active-jobs">0</h2>
+            <div class="card-body py-3">
+                <small class="text-muted">Active Mandates</small>
+                <h3 class="mb-0" id="active-jobs">0</h3>
             </div>
         </div>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-2 col-6">
         <div class="card shadow-sm card-metric mb-3" style="border-left-color: #198754;">
-            <div class="card-body">
-                <h5 class="text-muted">Total Candidates</h5>
-                <h2 id="total-candidates">0</h2>
+            <div class="card-body py-3">
+                <small class="text-muted">Talent Pool</small>
+                <h3 class="mb-0" id="total-candidates">0</h3>
             </div>
         </div>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-2 col-6">
         <div class="card shadow-sm card-metric mb-3" style="border-left-color: #ffc107;">
-            <div class="card-body">
-                <h5 class="text-muted">Applications</h5>
-                <h2 id="total-applications">0</h2>
+            <div class="card-body py-3">
+                <small class="text-muted">Applications</small>
+                <h3 class="mb-0" id="total-applications">0</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2 col-6">
+        <div class="card shadow-sm card-metric mb-3" style="border-left-color: #dc3545;">
+            <div class="card-body py-3">
+                <small class="text-muted">SLA Stalled</small>
+                <h3 class="mb-0 text-danger" id="stalled-count">0</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2 col-6">
+        <div class="card shadow-sm card-metric mb-3" style="border-left-color: #0dcaf0;">
+            <div class="card-body py-3">
+                <small class="text-muted">Avg Match / Call</small>
+                <h5 class="mb-0 mt-1" id="avg-scores">0% / 0</h5>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2 col-6">
+        <div class="card shadow-sm card-metric mb-3" style="border-left-color: #6f42c1;">
+            <div class="card-body py-3">
+                <small class="text-muted">Offer Rate</small>
+                <h3 class="mb-0" id="hire-rate">0%</h3>
             </div>
         </div>
     </div>
 </div>
 
 <div class="row">
-    <div class="col-md-8">
+    <div class="col-lg-8">
         <div class="card shadow-sm mb-4">
-            <div class="card-header bg-white">
-                <h5 class="mb-0">Hiring Pipeline</h5>
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Hiring Pipeline &amp; Stage Conversion</h5>
+                <span class="small text-muted" id="funnel-summary"></span>
             </div>
             <div class="card-body">
-                <canvas id="pipelineChart" height="100"></canvas>
+                <canvas id="pipelineChart" height="105"></canvas>
+                <div class="row text-center mt-3 pt-2 border-top small" id="conversion-badges"></div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Stalled Pipeline / SLA Breach Alerts</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Candidate</th>
+                            <th>Mandate</th>
+                            <th>Client</th>
+                            <th>Stage</th>
+                            <th>Stuck / SLA</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stalled-body"></tbody>
+                </table>
             </div>
         </div>
     </div>
-    <div class="col-md-4">
+
+    <div class="col-lg-4">
         <div class="card shadow-sm mb-4">
-            <div class="card-header bg-white">
+            <div class="card-header">
+                <h5 class="mb-0">Top Talent Pool Skill Gaps</h5>
+            </div>
+            <div class="card-body" id="skill-gaps-body">
+                <small class="text-muted">No skill-gap data yet.</small>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Client Portfolio Summary</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Client</th>
+                            <th>Open</th>
+                            <th>Apps</th>
+                            <th>Stalled</th>
+                        </tr>
+                    </thead>
+                    <tbody id="client-portfolio-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
                 <h5 class="mb-0">Recent Activity</h5>
             </div>
-            <ul class="list-group list-group-flush" id="activity-list">
-                <!-- Activities -->
-            </ul>
+            <ul class="list-group list-group-flush" id="activity-list"></ul>
         </div>
     </div>
 </div>
@@ -58,16 +139,49 @@
 {% block extra_js %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+    let pipelineChartInstance = null;
+
     async function loadDashboard() {
-        const { status, data } = await fetchAPI('/analytics/');
+        const clientSelect = document.getElementById('dashboardClientFilter');
+        const selectedClient = clientSelect.value;
+        const query = selectedClient ? `?client_name=${encodeURIComponent(selectedClient)}` : '';
+        const { status, data } = await fetchAPI(`/analytics/${query}`);
+
         if (status === 200) {
             const stats = data.data;
+
+            if (!selectedClient && stats.clients) {
+                const current = clientSelect.value;
+                clientSelect.innerHTML = '<option value="">All Client Accounts</option>';
+                stats.clients.forEach(c => {
+                    const opt = document.createElement('option');
+                    opt.value = c;
+                    opt.text = c;
+                    if (c === current) opt.selected = true;
+                    clientSelect.appendChild(opt);
+                });
+            }
+
             document.getElementById('active-jobs').innerText = stats.active_jobs;
             document.getElementById('total-candidates').innerText = stats.total_candidates;
             document.getElementById('total-applications').innerText = stats.total_applications || 0;
+            document.getElementById('stalled-count').innerText = stats.stalled_count || 0;
+            document.getElementById('avg-scores').innerText = `${stats.avg_match_score || 0}% / ${stats.avg_call_score || 0}`;
+            const funnel = stats.conversion_funnel || {};
+            document.getElementById('hire-rate').innerText = `${funnel.overall_hire_rate || 0}%`;
+
+            document.getElementById('conversion-badges').innerHTML = `
+                <div class="col"><strong>Applied → Screen</strong><br>${funnel.applied_to_screening || 0}%</div>
+                <div class="col"><strong>Screen → Shortlist</strong><br>${funnel.screening_to_shortlisted || 0}%</div>
+                <div class="col"><strong>Shortlist → Interview</strong><br>${funnel.shortlisted_to_interview || 0}%</div>
+                <div class="col"><strong>Interview → Offer</strong><br>${funnel.interview_to_selected || 0}%</div>
+            `;
 
             const ctx = document.getElementById('pipelineChart').getContext('2d');
-            new Chart(ctx, {
+            if (pipelineChartInstance) {
+                pipelineChartInstance.destroy();
+            }
+            pipelineChartInstance = new Chart(ctx, {
                 type: 'bar',
                 data: {
                     labels: ['Applied', 'Screening', 'Shortlisted', 'Interview', 'Selected', 'Rejected'],
@@ -81,7 +195,7 @@
                             stats.pipeline.SELECTED || 0,
                             stats.pipeline.REJECTED || 0
                         ],
-                        backgroundColor: '#0d6efd'
+                        backgroundColor: ['#0d6efd', '#0dcaf0', '#6f42c1', '#ffc107', '#198754', '#dc3545']
                     }]
                 },
                 options: {
@@ -90,9 +204,56 @@
                 }
             });
 
+            // Stalled SLA table
+            const stalledBody = document.getElementById('stalled-body');
+            const stalled = stats.stalled_applications || [];
+            stalledBody.innerHTML = stalled.length
+                ? stalled.map(item => `
+                    <tr>
+                        <td>${item.candidate_name}</td>
+                        <td>${item.job_title}</td>
+                        <td><span class="badge bg-info text-dark">${item.client_name}</span></td>
+                        <td><span class="badge bg-secondary">${item.status}</span></td>
+                        <td><span class="badge bg-danger">${item.hours_in_stage}h / ${item.sla_hours}h</span></td>
+                    </tr>
+                `).join('')
+                : '<tr><td colspan="5" class="text-muted text-center py-3">No SLA breaches right now.</td></tr>';
+
+            // Skill gaps
+            const gapsBody = document.getElementById('skill-gaps-body');
+            const gaps = stats.top_missing_skills || [];
+            gapsBody.innerHTML = gaps.length
+                ? gaps.map(g => `
+                    <div class="mb-2">
+                        <div class="d-flex justify-content-between small">
+                            <span>${g.skill}</span>
+                            <span class="text-muted">${g.count} (${g.percentage}%)</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-warning" style="width: ${Math.min(100, g.percentage)}%"></div>
+                        </div>
+                    </div>
+                `).join('')
+                : '<small class="text-muted">Run batch matching on jobs to surface missing-skill bottlenecks.</small>';
+
+            // Client portfolio
+            const portfolioBody = document.getElementById('client-portfolio-body');
+            const portfolio = stats.client_portfolio || [];
+            portfolioBody.innerHTML = portfolio.length
+                ? portfolio.map(c => `
+                    <tr>
+                        <td>${c.client_name}</td>
+                        <td>${c.open_jobs}</td>
+                        <td>${c.total_applications}</td>
+                        <td>${c.stalled > 0 ? `<span class="badge bg-danger">${c.stalled}</span>` : '0'}</td>
+                    </tr>
+                `).join('')
+                : '<tr><td colspan="4" class="text-muted text-center py-2">No client mandates yet.</td></tr>';
+
+            // Activities
             const list = document.getElementById('activity-list');
             list.innerHTML = '';
-            stats.recent_activities.forEach(act => {
+            (stats.recent_activities || []).forEach(act => {
                 const li = document.createElement('li');
                 li.className = 'list-group-item';
                 li.innerHTML = `<strong>${act.action}</strong><br><small class="text-muted">${act.message}</small>`;
@@ -100,7 +261,7 @@
             });
         }
     }
-    
+
     loadDashboard();
 </script>
 {% endblock %}

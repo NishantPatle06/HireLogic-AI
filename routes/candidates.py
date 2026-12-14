@@ -6,7 +6,7 @@ from models.job import Job
 from models.application import Application
 from models.activity import Activity
 from services.matching_service import calculate_match_scores
-from services.ai_service import generate_match_explanation
+from services.ai_service import generate_match_explanation, build_fallback_match_explanation
 
 candidates_bp = Blueprint('candidates', __name__)
 
@@ -59,7 +59,9 @@ def match_candidate_to_job(candidate_id, job_id):
         job.get('required_skills', []),
         candidate.get('skills', []),
         job.get('min_experience_months', 0),
-        candidate.get('total_experience_months', 0)
+        candidate.get('total_experience_months', 0),
+        job_required_education=job.get('required_education', ''),
+        candidate_education=candidate.get('education', []),
     )
     
     try:
@@ -71,12 +73,8 @@ def match_candidate_to_job(candidate_id, job_id):
             candidate.get('total_experience_months', 0),
             scores
         )
-    except Exception as e:
-        error_msg = str(e)
-        if "429" in error_msg or "quota" in error_msg.lower():
-            explanation = "AI explanation unavailable (API Rate Limit Exceeded)."
-        else:
-            explanation = "AI explanation unavailable."
+    except Exception:
+        explanation = build_fallback_match_explanation(job['title'], scores)
         
     scores['ai_explanation'] = explanation
     scores['status'] = 'APPLIED'
